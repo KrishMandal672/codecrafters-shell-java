@@ -487,7 +487,6 @@ public class Main {
                         processes.add(process);
                     }
 
-                    closeQuietly(lastPipeOut);
                     lastPipeOut = nextPipeOut;
                     lastInput = nextPipeIn;
                 }
