@@ -410,93 +410,107 @@ public class Main {
             int pipeIndex = parts.indexOf("|");
 
             if (pipeIndex != -1) {
-                List<String> leftParts = new ArrayList<>(parts.subList(0, pipeIndex));
-                List<String> rightParts = new ArrayList<>(parts.subList(pipeIndex + 1, parts.size()));
-
-                if (leftParts.isEmpty() || rightParts.isEmpty()) {
+                List<List<String>> pipeline = new ArrayList<>();
+                List<String> currentStage = new ArrayList<>();
+                for (String part : parts) {
+                    if (part.equals("|")) {
+                        if (currentStage.isEmpty()) {
+                            currentStage = null;
+                            break;
+                        }
+                        pipeline.add(currentStage);
+                        currentStage = new ArrayList<>();
+                    } else {
+                        currentStage.add(part);
+                    }
+                }
+                if (currentStage == null || currentStage.isEmpty()) {
                     continue;
                 }
+                pipeline.add(currentStage);
 
-                boolean leftBuiltin = isBuiltin(leftParts.get(0));
-                boolean rightBuiltin = isBuiltin(rightParts.get(0));
                 File pipelineDirectory = currentDirectory;
-
-                if (!leftBuiltin && findExecutable(leftParts.get(0), pipelineDirectory) == null) {
-                    System.out.println(leftParts.get(0) + ": command not found");
+                for (List<String> stage : pipeline) {
+                    if (stage.isEmpty()) {
+                        continue;
+                    }
+                    String cmd = stage.get(0);
+                    if (!isBuiltin(cmd) && findExecutable(cmd, pipelineDirectory) == null) {
+                        System.out.println(cmd + ": command not found");
+                        pipeline = null;
+                        break;
+                    }
+                }
+                if (pipeline == null) {
                     continue;
                 }
 
-                if (!rightBuiltin && findExecutable(rightParts.get(0), currentDirectory) == null) {
-                    System.out.println(rightParts.get(0) + ": command not found");
-                    continue;
-                }
+                List<Process> processes = new ArrayList<>();
+                List<Thread> builtinThreads = new ArrayList<>();
+                java.io.InputStream lastInput = null;
+                java.io.PipedOutputStream lastPipeOut = null;
 
-                java.io.PipedOutputStream pipeOut = new java.io.PipedOutputStream();
-                java.io.PipedInputStream pipeIn = new java.io.PipedInputStream(pipeOut);
+                for (int stageIndex = 0; stageIndex < pipeline.size(); stageIndex++) {
+                    List<String> stage = pipeline.get(stageIndex);
+                    boolean stageBuiltin = isBuiltin(stage.get(0));
+                    boolean isLastStage = stageIndex == pipeline.size() - 1;
+                    java.io.PipedOutputStream nextPipeOut = null;
+                    java.io.PipedInputStream nextPipeIn = null;
 
-                Process leftProcess = null;
-                Thread leftThread = null;
+                    java.io.OutputStream stageOutput = null;
+                    if (!isLastStage) {
+                        nextPipeOut = new java.io.PipedOutputStream();
+                        nextPipeIn = new java.io.PipedInputStream(nextPipeOut);
+                        stageOutput = nextPipeOut;
+                    }
 
-                if (leftBuiltin) {
-                    leftThread = new Thread(() -> {
-                        try {
-                            executeBuiltin(leftParts, System.in, pipeOut, System.err, pipelineDirectory);
-                        } catch (IOException ignored) {
-                        } finally {
-                            closeQuietly(pipeOut);
-                        }
-                    });
-                    leftThread.setDaemon(true);
-                    leftThread.start();
-                } else {
-                    leftProcess = startExternalProcess(leftParts, currentDirectory, null, pipeOut);
-                }
+                    if (stageBuiltin) {
+                        final java.io.InputStream stageInput = lastInput == null ? System.in : lastInput;
+                        final java.io.OutputStream stageOutputFinal = stageOutput;
+                        Thread thread = new Thread(() -> {
+                            try {
+                                executeBuiltin(stage, stageInput,
+                                        stageOutputFinal == null ? System.out : stageOutputFinal, System.err,
+                                        pipelineDirectory);
+                            } catch (IOException ignored) {
+                            } finally {
+                                if (stageOutputFinal != null) {
+                                    closeQuietly(stageOutputFinal);
+                                }
+                            }
+                        });
+                        thread.setDaemon(true);
+                        thread.start();
+                        builtinThreads.add(thread);
+                    } else {
+                        Process process = startExternalProcess(stage, pipelineDirectory, lastInput, stageOutput);
+                        processes.add(process);
+                    }
 
-                Process rightProcess = null;
-                Thread rightThread = null;
-
-                if (rightBuiltin) {
-                    rightThread = new Thread(() -> {
-                        try {
-                            executeBuiltin(rightParts, pipeIn, System.out, System.err, pipelineDirectory);
-                        } catch (IOException ignored) {
-                        } finally {
-                            closeQuietly(pipeIn);
-                        }
-                    });
-                    rightThread.setDaemon(true);
-                    rightThread.start();
-                } else {
-                    rightProcess = startExternalProcess(rightParts, currentDirectory, pipeIn, null);
+                    closeQuietly(lastPipeOut);
+                    lastPipeOut = nextPipeOut;
+                    lastInput = nextPipeIn;
                 }
 
                 if (background) {
-                    if (rightProcess != null) {
+                    if (!processes.isEmpty()) {
+                        Process lastProcess = processes.get(processes.size() - 1);
                         int jobNumber = nextJobNumber();
-                        jobs.add(new Job(jobNumber, rightProcess, originalCommand));
-                        System.out.println("[" + jobNumber + "] " + rightProcess.pid());
+                        jobs.add(new Job(jobNumber, lastProcess, originalCommand));
+                        System.out.println("[" + jobNumber + "] " + lastProcess.pid());
                         continue;
                     }
-                    // Background pipelines with builtins are not tracked.
                     continue;
                 }
 
-                if (rightThread != null) {
-                    rightThread.join();
-                } else if (rightProcess != null) {
-                    rightProcess.waitFor();
+                for (Thread thread : builtinThreads) {
+                    thread.join();
                 }
-
-                closeQuietly(pipeOut);
-                closeQuietly(pipeIn);
-
-                if (leftProcess != null && leftProcess.isAlive()) {
-                    leftProcess.destroy();
-                    leftProcess.waitFor();
+                for (Process process : processes) {
+                    process.waitFor();
                 }
-                if (leftThread != null) {
-                    leftThread.join();
-                }
+                closeQuietly(lastPipeOut);
+                closeQuietly(lastInput);
                 continue;
             }
 
