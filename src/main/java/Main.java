@@ -3,36 +3,27 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
 public class Main {
 
     private static class RedirectInfo {
-
         boolean stdoutRedirect = false;
-
         boolean stdoutAppend = false;
-
         boolean stderrRedirect = false;
-
         boolean stderrAppend = false;
-
         String stdoutFile = null;
-
         String stderrFile = null;
     }
 
     private static class Job {
-
-        final int id;
-
-        final Process process;
-
-        final String command;
+        int id;
+        Process process;
+        String command;
 
         Job(int id, Process process, String command) {
-
             this.id = id;
             this.process = process;
             this.command = command;
@@ -42,88 +33,43 @@ public class Main {
     private static final List<Job> jobs = new ArrayList<>();
 
     private static List<String> parseInput(String input) {
-
         List<String> tokens = new ArrayList<>();
-
         StringBuilder current = new StringBuilder();
-
         boolean inSingleQuote = false;
-
         boolean inDoubleQuote = false;
+        boolean escaped = false;
 
         for (int i = 0; i < input.length(); i++) {
-
             char c = input.charAt(i);
 
+            if (escaped) {
+                current.append(c);
+                escaped = false;
+                continue;
+            }
+
             if (c == '\\') {
+                escaped = true;
+                continue;
+            }
 
-                if (inSingleQuote) {
-
-                    current.append(c);
-
-                } else if (inDoubleQuote) {
-
-                    if (i + 1 < input.length()) {
-
-                        char next = input.charAt(i + 1);
-
-                        if (next == '"' || next == '\\') {
-
-                            current.append(next);
-
-                            i++;
-
-                        } else {
-
-                            current.append('\\');
-                        }
-
-                    } else {
-
-                        current.append('\\');
-                    }
-
-                } else {
-
-                    if (i + 1 < input.length()) {
-
-                        current.append(input.charAt(i + 1));
-
-                        i++;
-
-                    } else {
-
-                        current.append('\\');
-                    }
-                }
-
-            } else if (c == '\'' && !inDoubleQuote) {
-
+            if (c == '\'' && !inDoubleQuote) {
                 inSingleQuote = !inSingleQuote;
-
+                continue;
             } else if (c == '"' && !inSingleQuote) {
-
                 inDoubleQuote = !inDoubleQuote;
-
-            } else if (Character.isWhitespace(c)
-                    && !inSingleQuote
-                    && !inDoubleQuote) {
-
+                continue;
+            } else if (Character.isWhitespace(c) && !inSingleQuote && !inDoubleQuote) {
                 if (current.length() > 0) {
-
                     tokens.add(current.toString());
-
                     current.setLength(0);
                 }
-
             } else {
-
                 current.append(c);
             }
         }
 
         if (current.length() > 0) {
-
             tokens.add(current.toString());
         }
 
@@ -331,19 +277,16 @@ public class Main {
 
             if (pipeIndex != -1) {
 
-                // two-command pipeline
+                // two-command pipeline using ProcessBuilder.startPipeline
                 List<String> leftParts = new ArrayList<>(parts.subList(0, pipeIndex));
                 List<String> rightParts = new ArrayList<>(parts.subList(pipeIndex + 1, parts.size()));
 
-                String leftExec = findExecutable(leftParts.get(0));
-                String rightExec = findExecutable(rightParts.get(0));
-
-                if (leftExec == null) {
+                if (findExecutable(leftParts.get(0)) == null) {
                     System.out.println(leftParts.get(0) + ": command not found");
                     continue;
                 }
 
-                if (rightExec == null) {
+                if (findExecutable(rightParts.get(0)) == null) {
                     System.out.println(rightParts.get(0) + ": command not found");
                     continue;
                 }
@@ -359,31 +302,14 @@ public class Main {
 
                 pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
                 pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-                // final output to terminal
                 pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
-                Process p1 = pb1.start();
-                Process p2 = pb2.start();
+                List<Process> pipeline = ProcessBuilder.startPipeline(Arrays.asList(pb1, pb2));
 
-                // pump p1 stdout -> p2 stdin
-                Thread pipeThread = new Thread(() -> {
-                    try (java.io.InputStream in = p1.getInputStream();
-                            java.io.OutputStream out = p2.getOutputStream()) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = in.read(buf)) != -1) {
-                            out.write(buf, 0, n);
-                        }
-                        out.flush();
-                    } catch (IOException ignored) {
-                    }
-                });
-
-                pipeThread.start();
+                Process p1 = pipeline.get(0);
+                Process p2 = pipeline.get(1);
 
                 if (background) {
-                    // track the last process as the job
                     int jobNumber;
                     if (jobs.isEmpty()) {
                         jobNumber = 1;
@@ -396,17 +322,12 @@ public class Main {
                     }
 
                     jobs.add(new Job(jobNumber, p2, originalCommand));
-
                     System.out.println("[" + jobNumber + "] " + p2.pid());
-
                     continue;
                 }
 
-                // wait for pipeline to finish
+                // wait for the last process in the pipeline
                 p2.waitFor();
-                pipeThread.join();
-                p1.waitFor();
-
                 continue;
             }
 
