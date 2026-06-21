@@ -1,9 +1,49 @@
 import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+
+    private static List<String> parseInput(String input) {
+
+        List<String> tokens = new ArrayList<>();
+
+        StringBuilder current = new StringBuilder();
+
+        boolean inSingleQuote = false;
+
+        for (int i = 0; i < input.length(); i++) {
+
+            char c = input.charAt(i);
+
+            if (c == '\'') {
+
+                inSingleQuote = !inSingleQuote;
+
+            } else if (Character.isWhitespace(c) && !inSingleQuote) {
+
+                if (current.length() > 0) {
+
+                    tokens.add(current.toString());
+
+                    current.setLength(0);
+                }
+
+            } else {
+
+                current.append(c);
+            }
+        }
+
+        if (current.length() > 0) {
+
+            tokens.add(current.toString());
+        }
+
+        return tokens;
+    }
 
     public static void main(String[] args) throws IOException, InterruptedException {
 
@@ -17,9 +57,13 @@ public class Main {
 
             String input = sc.nextLine();
 
-            String[] parts = input.split(" ");
+            List<String> parts = parseInput(input);
 
-            String command = parts[0];
+            if (parts.isEmpty()) {
+                continue;
+            }
+
+            String command = parts.get(0);
 
             if (command.equals("exit")) {
                 break;
@@ -27,9 +71,14 @@ public class Main {
 
             if (command.equals("echo")) {
 
-                if (parts.length > 1) {
-                    System.out.println(String.join(" ", Arrays.copyOfRange(parts, 1, parts.length)));
+                if (parts.size() > 1) {
+
+                    System.out.println(
+                            String.join(" ", parts.subList(1, parts.size()))
+                    );
+
                 } else {
+
                     System.out.println();
                 }
 
@@ -39,7 +88,7 @@ public class Main {
 
             } else if (command.equals("cd")) {
 
-                String dir = parts[1];
+                String dir = parts.get(1);
 
                 File newDirectory;
 
@@ -54,7 +103,6 @@ public class Main {
                 } else {
 
                     newDirectory = new File(currentDirectory, dir);
-
                 }
 
                 newDirectory = newDirectory.getCanonicalFile();
@@ -70,18 +118,20 @@ public class Main {
 
             } else if (command.equals("type")) {
 
-                String cmd = parts[1];
+                String cmd = parts.get(1);
 
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")
-                        || cmd.equals("pwd") || cmd.equals("cd")) {
+                if (cmd.equals("echo")
+                        || cmd.equals("exit")
+                        || cmd.equals("type")
+                        || cmd.equals("pwd")
+                        || cmd.equals("cd")) {
 
                     System.out.println(cmd + " is a shell builtin");
 
                 } else {
 
-                    String path = System.getenv("PATH");
-
-                    String[] directories = path.split(File.pathSeparator);
+                    String[] directories =
+                            System.getenv("PATH").split(File.pathSeparator);
 
                     boolean found = false;
 
@@ -89,9 +139,13 @@ public class Main {
 
                         File file = new File(dir, cmd);
 
-                        if (file.exists() && file.isFile() && file.canExecute()) {
+                        if (file.exists()
+                                && file.isFile()
+                                && file.canExecute()) {
 
-                            System.out.println(cmd + " is " + file.getAbsolutePath());
+                            System.out.println(
+                                    cmd + " is " + file.getAbsolutePath()
+                            );
 
                             found = true;
 
@@ -107,9 +161,8 @@ public class Main {
 
             } else {
 
-                String path = System.getenv("PATH");
-
-                String[] directories = path.split(File.pathSeparator);
+                String[] directories =
+                        System.getenv("PATH").split(File.pathSeparator);
 
                 boolean found = false;
 
@@ -117,9 +170,12 @@ public class Main {
 
                     File file = new File(dir, command);
 
-                    if (file.exists() && file.isFile() && file.canExecute()) {
+                    if (file.exists()
+                            && file.isFile()
+                            && file.canExecute()) {
 
-                        ProcessBuilder pb = new ProcessBuilder(parts);
+                        ProcessBuilder pb =
+                                new ProcessBuilder(parts);
 
                         pb.directory(currentDirectory);
 
