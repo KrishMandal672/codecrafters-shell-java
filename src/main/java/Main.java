@@ -35,13 +35,21 @@ public class Main {
 
             } else if (command.equals("pwd")) {
 
-                System.out.println(currentDirectory.getAbsolutePath());
+                System.out.println(currentDirectory.getCanonicalPath());
 
             } else if (command.equals("cd")) {
 
                 String dir = parts[1];
 
-                File newDirectory = new File(dir);
+                File newDirectory;
+
+                if (dir.startsWith("/")) {
+                    newDirectory = new File(dir);
+                } else {
+                    newDirectory = new File(currentDirectory, dir);
+                }
+
+                newDirectory = newDirectory.getCanonicalFile();
 
                 if (newDirectory.exists() && newDirectory.isDirectory()) {
                     currentDirectory = newDirectory;
