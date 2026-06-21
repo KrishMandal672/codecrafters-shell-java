@@ -132,6 +132,57 @@ public class Main {
         return tokens;
     }
 
+    private static void reapAndPrintDoneOnly() {
+
+        if (jobs.isEmpty()) {
+            return;
+        }
+
+        int lastJobIndex = -1;
+        int previousJobIndex = -1;
+
+        for (int i = 0; i < jobs.size(); i++) {
+            previousJobIndex = lastJobIndex;
+            lastJobIndex = i;
+        }
+
+        // Collect done jobs to print in job-number order
+        List<Integer> doneIndices = new ArrayList<>();
+
+        for (int i = 0; i < jobs.size(); i++) {
+            Job job = jobs.get(i);
+            if (!job.process.isAlive()) {
+                doneIndices.add(i);
+            }
+        }
+
+        if (doneIndices.isEmpty()) {
+            return;
+        }
+
+        for (int idx : doneIndices) {
+            Job job = jobs.get(idx);
+
+            String marker = " ";
+            if (idx == lastJobIndex) {
+                marker = "+";
+            } else if (idx == previousJobIndex) {
+                marker = "-";
+            }
+
+            String status = String.format("%-24s", "Done");
+            String commandText = job.command;
+            if (commandText.endsWith("&")) {
+                commandText = commandText.substring(0, commandText.length() - 1).trim();
+            }
+
+            System.out.println("[" + job.id + "]" + marker + "  " + status + commandText);
+        }
+
+        // Remove completed jobs after printing
+        jobs.removeIf(j -> !j.process.isAlive());
+    }
+
     private static boolean isBuiltin(String cmd) {
 
         return cmd.equals("echo")
@@ -238,6 +289,9 @@ public class Main {
                         "user.dir"));
 
         while (true) {
+
+            // Reap and print any completed background jobs before showing the prompt
+            reapAndPrintDoneOnly();
 
             System.out.print("$ ");
 
