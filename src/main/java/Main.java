@@ -12,6 +12,8 @@ public class Main {
 
         boolean stdoutRedirect = false;
 
+        boolean stdoutAppend = false;
+
         boolean stderrRedirect = false;
 
         String stdoutFile = null;
@@ -151,6 +153,19 @@ public class Main {
                     || token.equals("1>")) {
 
                 info.stdoutRedirect = true;
+                info.stdoutAppend = false;
+
+                info.stdoutFile = parts.get(i + 1);
+
+                parts.remove(i + 1);
+
+                parts.remove(i);
+
+            } else if (token.equals(">>")
+                    || token.equals("1>>")) {
+
+                info.stdoutRedirect = true;
+                info.stdoutAppend = true;
 
                 info.stdoutFile = parts.get(i + 1);
 
@@ -234,7 +249,8 @@ public class Main {
 
                     output = new PrintStream(
                             new FileOutputStream(
-                                    redirectInfo.stdoutFile));
+                                    redirectInfo.stdoutFile,
+                                    redirectInfo.stdoutAppend));
                 }
 
                 if (parts.size() > 1) {
@@ -375,9 +391,19 @@ public class Main {
 
                 if (redirectInfo.stdoutRedirect) {
 
-                    pb.redirectOutput(
-                            new File(
-                                    redirectInfo.stdoutFile));
+                    if (redirectInfo.stdoutAppend) {
+
+                        pb.redirectOutput(
+                                ProcessBuilder.Redirect.appendTo(
+                                        new File(
+                                                redirectInfo.stdoutFile)));
+
+                    } else {
+
+                        pb.redirectOutput(
+                                new File(
+                                        redirectInfo.stdoutFile));
+                    }
 
                 } else {
 
