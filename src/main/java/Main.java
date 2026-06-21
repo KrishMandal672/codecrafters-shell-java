@@ -118,7 +118,8 @@ public class Main {
                 || cmd.equals("exit")
                 || cmd.equals("type")
                 || cmd.equals("pwd")
-                || cmd.equals("cd");
+                || cmd.equals("cd")
+                || cmd.equals("jobs");
     }
 
     private static String findExecutable(String command) {
@@ -378,6 +379,10 @@ public class Main {
                                         + ": not found");
                     }
                 }
+
+            } else if (command.equals("jobs")) {
+
+                // jobs is a registered shell builtin with an empty implementation.
 
             } else {
 
