@@ -327,6 +327,89 @@ public class Main {
 
             String command = parts.get(0);
 
+            int pipeIndex = parts.indexOf("|");
+
+            if (pipeIndex != -1) {
+
+                // two-command pipeline
+                List<String> leftParts = new ArrayList<>(parts.subList(0, pipeIndex));
+                List<String> rightParts = new ArrayList<>(parts.subList(pipeIndex + 1, parts.size()));
+
+                String leftExec = findExecutable(leftParts.get(0));
+                String rightExec = findExecutable(rightParts.get(0));
+
+                if (leftExec == null) {
+                    System.out.println(leftParts.get(0) + ": command not found");
+                    continue;
+                }
+
+                if (rightExec == null) {
+                    System.out.println(rightParts.get(0) + ": command not found");
+                    continue;
+                }
+
+                ProcessBuilder pb1 = new ProcessBuilder(leftParts);
+                ProcessBuilder pb2 = new ProcessBuilder(rightParts);
+
+                pb1.directory(currentDirectory);
+                pb2.directory(currentDirectory);
+
+                pb1.environment().put("PATH", System.getenv("PATH"));
+                pb2.environment().put("PATH", System.getenv("PATH"));
+
+                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                // final output to terminal
+                pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+                Process p1 = pb1.start();
+                Process p2 = pb2.start();
+
+                // pump p1 stdout -> p2 stdin
+                Thread pipeThread = new Thread(() -> {
+                    try (java.io.InputStream in = p1.getInputStream();
+                            java.io.OutputStream out = p2.getOutputStream()) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                        }
+                        out.flush();
+                    } catch (IOException ignored) {
+                    }
+                });
+
+                pipeThread.start();
+
+                if (background) {
+                    // track the last process as the job
+                    int jobNumber;
+                    if (jobs.isEmpty()) {
+                        jobNumber = 1;
+                    } else {
+                        int max = 0;
+                        for (Job j : jobs)
+                            if (j.id > max)
+                                max = j.id;
+                        jobNumber = max + 1;
+                    }
+
+                    jobs.add(new Job(jobNumber, p2, originalCommand));
+
+                    System.out.println("[" + jobNumber + "] " + p2.pid());
+
+                    continue;
+                }
+
+                // wait for pipeline to finish
+                p2.waitFor();
+                pipeThread.join();
+                p1.waitFor();
+
+                continue;
+            }
+
             if (command.equals("exit")) {
 
                 int exitCode = 0;
