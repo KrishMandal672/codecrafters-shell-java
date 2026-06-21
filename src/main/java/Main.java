@@ -39,8 +39,6 @@ public class Main {
         }
     }
 
-    private static int nextJobNumber = 1;
-
     private static final List<Job> jobs = new ArrayList<>();
 
     private static List<String> parseInput(String input) {
@@ -583,12 +581,23 @@ public class Main {
 
                 if (background) {
 
-                    int jobNumber = nextJobNumber++;
+                    int jobNumber;
+
+                    if (jobs.isEmpty()) {
+                        jobNumber = 1;
+                    } else {
+                        int max = 0;
+                        for (Job j : jobs) {
+                            if (j.id > max) {
+                                max = j.id;
+                            }
+                        }
+                        jobNumber = max + 1;
+                    }
 
                     jobs.add(new Job(jobNumber, process, originalCommand));
 
-                    System.out.println(
-                            "[" + jobNumber + "] " + process.pid());
+                    System.out.println("[" + jobNumber + "] " + process.pid());
 
                     continue;
                 }
