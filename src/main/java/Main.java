@@ -43,17 +43,28 @@ public class Main {
 
                 File newDirectory;
 
-                if (dir.startsWith("/")) {
+                if (dir.equals("~")) {
+
+                    newDirectory = new File(System.getenv("HOME"));
+
+                } else if (dir.startsWith("/")) {
+
                     newDirectory = new File(dir);
+
                 } else {
+
                     newDirectory = new File(currentDirectory, dir);
+
                 }
 
                 newDirectory = newDirectory.getCanonicalFile();
 
                 if (newDirectory.exists() && newDirectory.isDirectory()) {
+
                     currentDirectory = newDirectory;
+
                 } else {
+
                     System.out.println("cd: " + dir + ": No such file or directory");
                 }
 
@@ -69,6 +80,7 @@ public class Main {
                 } else {
 
                     String path = System.getenv("PATH");
+
                     String[] directories = path.split(File.pathSeparator);
 
                     boolean found = false;
@@ -88,6 +100,7 @@ public class Main {
                     }
 
                     if (!found) {
+
                         System.out.println(cmd + ": not found");
                     }
                 }
@@ -95,6 +108,7 @@ public class Main {
             } else {
 
                 String path = System.getenv("PATH");
+
                 String[] directories = path.split(File.pathSeparator);
 
                 boolean found = false;
@@ -122,6 +136,7 @@ public class Main {
                 }
 
                 if (!found) {
+
                     System.out.println(command + ": command not found");
                 }
             }
