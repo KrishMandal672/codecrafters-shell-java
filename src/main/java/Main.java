@@ -419,11 +419,13 @@ public class Main {
             } else if (command.equals("jobs")) {
 
                 int lastJobIndex = -1;
+                int previousJobIndex = -1;
 
                 for (int i = 0; i < jobs.size(); i++) {
 
                     if (jobs.get(i).process.isAlive()) {
 
+                        previousJobIndex = lastJobIndex;
                         lastJobIndex = i;
                     }
                 }
@@ -437,7 +439,16 @@ public class Main {
                         continue;
                     }
 
-                    String marker = i == lastJobIndex ? "+" : " ";
+                    String marker = " ";
+
+                    if (i == lastJobIndex) {
+
+                        marker = "+";
+
+                    } else if (i == previousJobIndex) {
+
+                        marker = "-";
+                    }
 
                     String status = String.format("%-24s", "Running");
 
