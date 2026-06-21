@@ -23,6 +23,8 @@ public class Main {
         String stderrFile = null;
     }
 
+    private static int nextJobNumber = 1;
+
     private static List<String> parseInput(String input) {
 
         List<String> tokens = new ArrayList<>();
@@ -233,6 +235,20 @@ public class Main {
             if (parts.isEmpty()) {
 
                 continue;
+            }
+
+            boolean background = false;
+
+            if (parts.get(parts.size() - 1).equals("&")) {
+
+                background = true;
+
+                parts.remove(parts.size() - 1);
+
+                if (parts.isEmpty()) {
+
+                    continue;
+                }
             }
 
             RedirectInfo redirectInfo = getRedirectInfo(parts);
@@ -454,6 +470,16 @@ public class Main {
                 }
 
                 Process process = pb.start();
+
+                if (background) {
+
+                    int jobNumber = nextJobNumber++;
+
+                    System.out.println(
+                            "[" + jobNumber + "] " + process.pid());
+
+                    continue;
+                }
 
                 process.waitFor();
             }
