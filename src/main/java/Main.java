@@ -19,13 +19,46 @@ public class Main {
 
             char c = input.charAt(i);
 
-            if (c == '\\' && !inSingleQuote && !inDoubleQuote) {
+            if (c == '\\') {
 
-                if (i + 1 < input.length()) {
+                if (inSingleQuote) {
 
-                    current.append(input.charAt(i + 1));
+                    current.append(c);
 
-                    i++;
+                } else if (inDoubleQuote) {
+
+                    if (i + 1 < input.length()) {
+
+                        char next = input.charAt(i + 1);
+
+                        if (next == '"' || next == '\\') {
+
+                            current.append(next);
+
+                            i++;
+
+                        } else {
+
+                            current.append('\\');
+                        }
+
+                    } else {
+
+                        current.append('\\');
+                    }
+
+                } else {
+
+                    if (i + 1 < input.length()) {
+
+                        current.append(input.charAt(i + 1));
+
+                        i++;
+
+                    } else {
+
+                        current.append('\\');
+                    }
                 }
 
             } else if (c == '\'' && !inDoubleQuote) {
