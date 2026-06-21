@@ -19,7 +19,16 @@ public class Main {
 
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuote) {
+            if (c == '\\' && !inSingleQuote && !inDoubleQuote) {
+
+                if (i + 1 < input.length()) {
+
+                    current.append(input.charAt(i + 1));
+
+                    i++;
+                }
+
+            } else if (c == '\'' && !inDoubleQuote) {
 
                 inSingleQuote = !inSingleQuote;
 
