@@ -109,13 +109,17 @@ public class Main {
             String command = parts.get(0);
 
             if (command.equals("exit")) {
+
                 int exitCode = 0;
 
                 if (parts.size() > 1) {
+
                     try {
-                        exitCode = Integer.parseInt(parts.get(1));
+
+                        exitCode =
+                                Integer.parseInt(parts.get(1));
+
                     } catch (NumberFormatException ignored) {
-                        // ignore invalid status and exit with 0
                     }
                 }
 
@@ -128,7 +132,10 @@ public class Main {
                     System.out.println(
                             String.join(
                                     " ",
-                                    parts.subList(1, parts.size())
+                                    parts.subList(
+                                            1,
+                                            parts.size()
+                                    )
                             )
                     );
 
@@ -232,19 +239,15 @@ public class Main {
                     continue;
                 }
 
-                List<String> processArgs =
-                        new ArrayList<>();
-
-                processArgs.add(executable);
-
-                processArgs.addAll(
-                        parts.subList(1, parts.size())
-                );
-
                 ProcessBuilder pb =
-                        new ProcessBuilder(processArgs);
+                        new ProcessBuilder(parts);
 
                 pb.directory(currentDirectory);
+
+                pb.environment().put(
+                        "PATH",
+                        System.getenv("PATH")
+                );
 
                 pb.inheritIO();
 
