@@ -16,6 +16,8 @@ public class Main {
 
         boolean stderrRedirect = false;
 
+        boolean stderrAppend = false;
+
         String stdoutFile = null;
 
         String stderrFile = null;
@@ -173,7 +175,27 @@ public class Main {
 
                 parts.remove(i);
 
+            } else if (token.equals("2>>")) {
+
+                info.stderrRedirect = true;
+                info.stderrAppend = true;
+
+                info.stderrFile = parts.get(i + 1);
+
+                parts.remove(i + 1);
+
+                parts.remove(i);
+
             } else if (token.equals("2>")) {
+
+                info.stderrRedirect = true;
+                info.stderrAppend = false;
+
+                info.stderrFile = parts.get(i + 1);
+
+                parts.remove(i + 1);
+
+                parts.remove(i);
 
                 info.stderrRedirect = true;
 
@@ -413,9 +435,19 @@ public class Main {
 
                 if (redirectInfo.stderrRedirect) {
 
-                    pb.redirectError(
-                            new File(
-                                    redirectInfo.stderrFile));
+                    if (redirectInfo.stderrAppend) {
+
+                        pb.redirectError(
+                                ProcessBuilder.Redirect.appendTo(
+                                        new File(
+                                                redirectInfo.stderrFile)));
+
+                    } else {
+
+                        pb.redirectError(
+                                new File(
+                                        redirectInfo.stderrFile));
+                    }
 
                 } else {
 
