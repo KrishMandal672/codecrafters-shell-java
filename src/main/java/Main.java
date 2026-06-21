@@ -52,6 +52,15 @@ public class Main {
         return tokens;
     }
 
+    private static boolean isBuiltin(String cmd) {
+
+        return cmd.equals("echo")
+                || cmd.equals("exit")
+                || cmd.equals("type")
+                || cmd.equals("pwd")
+                || cmd.equals("cd");
+    }
+
     private static String findExecutable(String command) {
 
         String path = System.getenv("PATH");
@@ -85,6 +94,10 @@ public class Main {
 
             System.out.print("$ ");
 
+            if (!sc.hasNextLine()) {
+                break;
+            }
+
             String input = sc.nextLine();
 
             List<String> parts = parseInput(input);
@@ -95,7 +108,9 @@ public class Main {
 
             String command = parts.get(0);
 
-            if (command.equals("exit")) {
+            if (command.equals("exit")
+                    && parts.size() > 1
+                    && parts.get(1).equals("0")) {
 
                 break;
 
@@ -171,11 +186,7 @@ public class Main {
 
                 String cmd = parts.get(1);
 
-                if (cmd.equals("echo")
-                        || cmd.equals("exit")
-                        || cmd.equals("type")
-                        || cmd.equals("pwd")
-                        || cmd.equals("cd")) {
+                if (isBuiltin(cmd)) {
 
                     System.out.println(
                             cmd + " is a shell builtin"
