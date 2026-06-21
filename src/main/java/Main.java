@@ -197,14 +197,6 @@ public class Main {
 
                 parts.remove(i);
 
-                info.stderrRedirect = true;
-
-                info.stderrFile = parts.get(i + 1);
-
-                parts.remove(i + 1);
-
-                parts.remove(i);
-
             } else {
 
                 i++;
@@ -298,7 +290,8 @@ public class Main {
 
                     new PrintStream(
                             new FileOutputStream(
-                                    redirectInfo.stderrFile))
+                                    redirectInfo.stderrFile,
+                                    redirectInfo.stderrAppend))
                             .close();
                 }
 
