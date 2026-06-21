@@ -108,11 +108,18 @@ public class Main {
 
             String command = parts.get(0);
 
-            if (command.equals("exit")
-                    && parts.size() > 1
-                    && parts.get(1).equals("0")) {
+            if (command.equals("exit")) {
+                int exitCode = 0;
 
-                break;
+                if (parts.size() > 1) {
+                    try {
+                        exitCode = Integer.parseInt(parts.get(1));
+                    } catch (NumberFormatException ignored) {
+                        // ignore invalid status and exit with 0
+                    }
+                }
+
+                System.exit(exitCode);
 
             } else if (command.equals("echo")) {
 
