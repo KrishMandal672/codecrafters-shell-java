@@ -423,22 +423,14 @@ public class Main {
 
                 for (int i = 0; i < jobs.size(); i++) {
 
-                    if (jobs.get(i).process.isAlive()) {
-
-                        previousJobIndex = lastJobIndex;
-                        lastJobIndex = i;
-                    }
+                    previousJobIndex = lastJobIndex;
+                    lastJobIndex = i;
                 }
 
                 for (int i = 0; i < jobs.size(); i++) {
 
                     Job job = jobs.get(i);
-
-                    if (!job.process.isAlive()) {
-
-                        continue;
-                    }
-
+                    boolean alive = job.process.isAlive();
                     String marker = " ";
 
                     if (i == lastJobIndex) {
@@ -450,11 +442,19 @@ public class Main {
                         marker = "-";
                     }
 
-                    String status = String.format("%-24s", "Running");
+                    String status = String.format("%-24s", alive ? "Running" : "Done");
+                    String commandText = job.command;
+
+                    if (!alive && commandText.endsWith("&")) {
+
+                        commandText = commandText.substring(0, commandText.length() - 1).trim();
+                    }
 
                     System.out.println(
-                            "[" + job.id + "]" + marker + "  " + status + job.command);
+                            "[" + job.id + "]" + marker + "  " + status + commandText);
                 }
+
+                jobs.removeIf(job -> !job.process.isAlive());
 
             } else {
 
