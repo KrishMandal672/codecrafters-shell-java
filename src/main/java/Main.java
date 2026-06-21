@@ -10,121 +10,103 @@ import java.util.Scanner;
 public class Main {
 
     private static class RedirectInfo {
+
         boolean stdoutRedirect = false;
-        boolean stdoutAppend = false;
+
         boolean stderrRedirect = false;
-        boolean stderrAppend = false;
+
         String stdoutFile = null;
+
         String stderrFile = null;
     }
 
-    private static class Job {
-        int id;
-        Process process;
-        String command;
-
-        Job(int id, Process process, String command) {
-            this.id = id;
-            this.process = process;
-            this.command = command;
-        }
-    }
-
-    private static final List<Job> jobs = new ArrayList<>();
-
     private static List<String> parseInput(String input) {
+
         List<String> tokens = new ArrayList<>();
+
         StringBuilder current = new StringBuilder();
+
         boolean inSingleQuote = false;
+
         boolean inDoubleQuote = false;
-        boolean escaped = false;
 
         for (int i = 0; i < input.length(); i++) {
+
             char c = input.charAt(i);
 
-            if (escaped) {
-                current.append(c);
-                escaped = false;
-                continue;
-            }
-
             if (c == '\\') {
-                escaped = true;
-                continue;
-            }
 
-            if (c == '\'' && !inDoubleQuote) {
+                if (inSingleQuote) {
+
+                    current.append(c);
+
+                } else if (inDoubleQuote) {
+
+                    if (i + 1 < input.length()) {
+
+                        char next = input.charAt(i + 1);
+
+                        if (next == '"' || next == '\\') {
+
+                            current.append(next);
+
+                            i++;
+
+                        } else {
+
+                            current.append('\\');
+                        }
+
+                    } else {
+
+                        current.append('\\');
+                    }
+
+                } else {
+
+                    if (i + 1 < input.length()) {
+
+                        current.append(input.charAt(i + 1));
+
+                        i++;
+
+                    } else {
+
+                        current.append('\\');
+                    }
+                }
+
+            } else if (c == '\'' && !inDoubleQuote) {
+
                 inSingleQuote = !inSingleQuote;
-                continue;
+
             } else if (c == '"' && !inSingleQuote) {
+
                 inDoubleQuote = !inDoubleQuote;
-                continue;
-            } else if (Character.isWhitespace(c) && !inSingleQuote && !inDoubleQuote) {
+
+            } else if (Character.isWhitespace(c)
+                    && !inSingleQuote
+                    && !inDoubleQuote) {
+
                 if (current.length() > 0) {
+
                     tokens.add(current.toString());
+
                     current.setLength(0);
                 }
+
             } else {
+
                 current.append(c);
             }
         }
 
         if (current.length() > 0) {
+
             tokens.add(current.toString());
         }
 
         return tokens;
-    }
-
-    private static void reapAndPrintDoneOnly() {
-
-        if (jobs.isEmpty()) {
-            return;
-        }
-
-        int lastJobIndex = -1;
-        int previousJobIndex = -1;
-
-        for (int i = 0; i < jobs.size(); i++) {
-            previousJobIndex = lastJobIndex;
-            lastJobIndex = i;
-        }
-
-        // Collect done jobs to print in job-number order
-        List<Integer> doneIndices = new ArrayList<>();
-
-        for (int i = 0; i < jobs.size(); i++) {
-            Job job = jobs.get(i);
-            if (!job.process.isAlive()) {
-                doneIndices.add(i);
-            }
-        }
-
-        if (doneIndices.isEmpty()) {
-            return;
-        }
-
-        for (int idx : doneIndices) {
-            Job job = jobs.get(idx);
-
-            String marker = " ";
-            if (idx == lastJobIndex) {
-                marker = "+";
-            } else if (idx == previousJobIndex) {
-                marker = "-";
-            }
-
-            String status = String.format("%-24s", "Done");
-            String commandText = job.command;
-            if (commandText.endsWith("&")) {
-                commandText = commandText.substring(0, commandText.length() - 1).trim();
-            }
-
-            System.out.println("[" + job.id + "]" + marker + "  " + status + commandText);
-        }
-
-        // Remove completed jobs after printing
-        jobs.removeIf(j -> !j.process.isAlive());
     }
 
     private static boolean isBuiltin(String cmd) {
@@ -133,8 +115,7 @@ public class Main {
                 || cmd.equals("exit")
                 || cmd.equals("type")
                 || cmd.equals("pwd")
-                || cmd.equals("cd")
-                || cmd.equals("jobs");
+                || cmd.equals("cd");
     }
 
     private static String findExecutable(String command) {
@@ -171,32 +152,8 @@ public class Main {
                     || token.equals("1>")) {
 
                 info.stdoutRedirect = true;
-                info.stdoutAppend = false;
 
                 info.stdoutFile = parts.get(i + 1);
-
-                parts.remove(i + 1);
-
-                parts.remove(i);
-
-            } else if (token.equals(">>")
-                    || token.equals("1>>")) {
-
-                info.stdoutRedirect = true;
-                info.stdoutAppend = true;
-
-                info.stdoutFile = parts.get(i + 1);
-
-                parts.remove(i + 1);
-
-                parts.remove(i);
-
-            } else if (token.equals("2>>")) {
-
-                info.stderrRedirect = true;
-                info.stderrAppend = true;
-
-                info.stderrFile = parts.get(i + 1);
 
                 parts.remove(i + 1);
 
@@ -205,7 +162,6 @@ public class Main {
             } else if (token.equals("2>")) {
 
                 info.stderrRedirect = true;
-                info.stderrAppend = false;
 
                 info.stderrFile = parts.get(i + 1);
 
@@ -234,9 +190,6 @@ public class Main {
 
         while (true) {
 
-            // Reap and print any completed background jobs before showing the prompt
-            reapAndPrintDoneOnly();
-
             System.out.print("$ ");
 
             if (!sc.hasNextLine()) {
@@ -246,8 +199,6 @@ public class Main {
 
             String input = sc.nextLine();
 
-            String originalCommand = input.trim();
-
             List<String> parts = parseInput(input);
 
             if (parts.isEmpty()) {
@@ -255,31 +206,18 @@ public class Main {
                 continue;
             }
 
-            boolean background = false;
-
-            if (parts.get(parts.size() - 1).equals("&")) {
-
-                background = true;
-
-                parts.remove(parts.size() - 1);
-
-                if (parts.isEmpty()) {
-
-                    continue;
-                }
-            }
-
             RedirectInfo redirectInfo = getRedirectInfo(parts);
 
             String command = parts.get(0);
 
             int pipeIndex = parts.indexOf("|");
-
             if (pipeIndex != -1) {
-
-                // two-command pipeline using ProcessBuilder.startPipeline
                 List<String> leftParts = new ArrayList<>(parts.subList(0, pipeIndex));
                 List<String> rightParts = new ArrayList<>(parts.subList(pipeIndex + 1, parts.size()));
+
+                if (leftParts.isEmpty() || rightParts.isEmpty()) {
+                    continue;
+                }
 
                 if (findExecutable(leftParts.get(0)) == null) {
                     System.out.println(leftParts.get(0) + ": command not found");
@@ -303,31 +241,33 @@ public class Main {
                 pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
                 pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
                 pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                pb2.redirectInput(ProcessBuilder.Redirect.PIPE);
 
-                List<Process> pipeline = ProcessBuilder.startPipeline(Arrays.asList(pb1, pb2));
+                Process p1 = pb1.start();
+                Process p2 = pb2.start();
 
-                Process p1 = pipeline.get(0);
-                Process p2 = pipeline.get(1);
-
-                if (background) {
-                    int jobNumber;
-                    if (jobs.isEmpty()) {
-                        jobNumber = 1;
-                    } else {
-                        int max = 0;
-                        for (Job j : jobs)
-                            if (j.id > max)
-                                max = j.id;
-                        jobNumber = max + 1;
+                Thread pipeThread = new Thread(() -> {
+                    try (java.io.InputStream in = p1.getInputStream();
+                            java.io.OutputStream out = p2.getOutputStream()) {
+                        byte[] buffer = new byte[8192];
+                        int bytesRead;
+                        while ((bytesRead = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, bytesRead);
+                            out.flush();
+                        }
+                    } catch (IOException ignored) {
                     }
+                });
 
-                    jobs.add(new Job(jobNumber, p2, originalCommand));
-                    System.out.println("[" + jobNumber + "] " + p2.pid());
-                    continue;
-                }
-
-                // wait for the last process in the pipeline
+                pipeThread.start();
                 p2.waitFor();
+                if (p1.isAlive()) {
+                    p1.destroy();
+                }
+                pipeThread.join();
+                if (p1.isAlive()) {
+                    p1.waitFor();
+                }
                 continue;
             }
 
@@ -356,8 +296,7 @@ public class Main {
 
                     output = new PrintStream(
                             new FileOutputStream(
-                                    redirectInfo.stdoutFile,
-                                    redirectInfo.stdoutAppend));
+                                    redirectInfo.stdoutFile));
                 }
 
                 if (parts.size() > 1) {
@@ -383,8 +322,7 @@ public class Main {
 
                     new PrintStream(
                             new FileOutputStream(
-                                    redirectInfo.stderrFile,
-                                    redirectInfo.stderrAppend))
+                                    redirectInfo.stderrFile))
                             .close();
                 }
 
@@ -472,46 +410,6 @@ public class Main {
                     }
                 }
 
-            } else if (command.equals("jobs")) {
-
-                int lastJobIndex = -1;
-                int previousJobIndex = -1;
-
-                for (int i = 0; i < jobs.size(); i++) {
-
-                    previousJobIndex = lastJobIndex;
-                    lastJobIndex = i;
-                }
-
-                for (int i = 0; i < jobs.size(); i++) {
-
-                    Job job = jobs.get(i);
-                    boolean alive = job.process.isAlive();
-                    String marker = " ";
-
-                    if (i == lastJobIndex) {
-
-                        marker = "+";
-
-                    } else if (i == previousJobIndex) {
-
-                        marker = "-";
-                    }
-
-                    String status = String.format("%-24s", alive ? "Running" : "Done");
-                    String commandText = job.command;
-
-                    if (!alive && commandText.endsWith("&")) {
-
-                        commandText = commandText.substring(0, commandText.length() - 1).trim();
-                    }
-
-                    System.out.println(
-                            "[" + job.id + "]" + marker + "  " + status + commandText);
-                }
-
-                jobs.removeIf(job -> !job.process.isAlive());
-
             } else {
 
                 String executable = findExecutable(
@@ -539,19 +437,9 @@ public class Main {
 
                 if (redirectInfo.stdoutRedirect) {
 
-                    if (redirectInfo.stdoutAppend) {
-
-                        pb.redirectOutput(
-                                ProcessBuilder.Redirect.appendTo(
-                                        new File(
-                                                redirectInfo.stdoutFile)));
-
-                    } else {
-
-                        pb.redirectOutput(
-                                new File(
-                                        redirectInfo.stdoutFile));
-                    }
+                    pb.redirectOutput(
+                            new File(
+                                    redirectInfo.stdoutFile));
 
                 } else {
 
@@ -561,19 +449,9 @@ public class Main {
 
                 if (redirectInfo.stderrRedirect) {
 
-                    if (redirectInfo.stderrAppend) {
-
-                        pb.redirectError(
-                                ProcessBuilder.Redirect.appendTo(
-                                        new File(
-                                                redirectInfo.stderrFile)));
-
-                    } else {
-
-                        pb.redirectError(
-                                new File(
-                                        redirectInfo.stderrFile));
-                    }
+                    pb.redirectError(
+                            new File(
+                                    redirectInfo.stderrFile));
 
                 } else {
 
@@ -582,29 +460,6 @@ public class Main {
                 }
 
                 Process process = pb.start();
-
-                if (background) {
-
-                    int jobNumber;
-
-                    if (jobs.isEmpty()) {
-                        jobNumber = 1;
-                    } else {
-                        int max = 0;
-                        for (Job j : jobs) {
-                            if (j.id > max) {
-                                max = j.id;
-                            }
-                        }
-                        jobNumber = max + 1;
-                    }
-
-                    jobs.add(new Job(jobNumber, process, originalCommand));
-
-                    System.out.println("[" + jobNumber + "] " + process.pid());
-
-                    continue;
-                }
 
                 process.waitFor();
             }
