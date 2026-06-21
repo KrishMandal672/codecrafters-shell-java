@@ -23,7 +23,25 @@ public class Main {
         String stderrFile = null;
     }
 
+    private static class Job {
+
+        final int id;
+
+        final Process process;
+
+        final String command;
+
+        Job(int id, Process process, String command) {
+
+            this.id = id;
+            this.process = process;
+            this.command = command;
+        }
+    }
+
     private static int nextJobNumber = 1;
+
+    private static final List<Job> jobs = new ArrayList<>();
 
     private static List<String> parseInput(String input) {
 
@@ -230,6 +248,8 @@ public class Main {
 
             String input = sc.nextLine();
 
+            String originalCommand = input.trim();
+
             List<String> parts = parseInput(input);
 
             if (parts.isEmpty()) {
@@ -398,7 +418,32 @@ public class Main {
 
             } else if (command.equals("jobs")) {
 
-                // jobs is a registered shell builtin with an empty implementation.
+                int lastJobIndex = -1;
+
+                for (int i = 0; i < jobs.size(); i++) {
+
+                    if (jobs.get(i).process.isAlive()) {
+
+                        lastJobIndex = i;
+                    }
+                }
+
+                for (int i = 0; i < jobs.size(); i++) {
+
+                    Job job = jobs.get(i);
+
+                    if (!job.process.isAlive()) {
+
+                        continue;
+                    }
+
+                    String marker = i == lastJobIndex ? "+" : " ";
+
+                    String status = String.format("%-24s", "Running");
+
+                    System.out.println(
+                            "[" + job.id + "]" + marker + "  " + status + job.command);
+                }
 
             } else {
 
@@ -474,6 +519,8 @@ public class Main {
                 if (background) {
 
                     int jobNumber = nextJobNumber++;
+
+                    jobs.add(new Job(jobNumber, process, originalCommand));
 
                     System.out.println(
                             "[" + jobNumber + "] " + process.pid());
