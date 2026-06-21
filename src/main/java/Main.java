@@ -10,9 +10,13 @@ public class Main {
 
     private static class RedirectInfo {
 
-        boolean redirect = false;
+        boolean stdoutRedirect = false;
 
-        String fileName = null;
+        boolean stderrRedirect = false;
+
+        String stdoutFile = null;
+
+        String stderrFile = null;
     }
 
     private static List<String> parseInput(String input) {
@@ -22,6 +26,7 @@ public class Main {
         StringBuilder current = new StringBuilder();
 
         boolean inSingleQuote = false;
+
         boolean inDoubleQuote = false;
 
         for (int i = 0; i < input.length(); i++) {
@@ -60,7 +65,7 @@ public class Main {
 
                     if (i + 1 < input.length()) {
 
-                        current.append(input.charAt(i + 1));
+                        current.append(input.charAt(i + 1);
 
                         i++;
 
@@ -121,7 +126,8 @@ public class Main {
 
         for (String dir : directories) {
 
-            File file = new File(dir, command);
+            File file =
+                    new File(dir, command);
 
             if (file.exists()
                     && file.isFile()
@@ -142,23 +148,41 @@ public class Main {
                 new RedirectInfo();
 
         for (int i = 0;
-             i < parts.size() - 1;
-             i++) {
+             i < parts.size() - 1;) {
 
-            if (parts.get(i).equals(">")
-                    || parts.get(i).equals("1>")) {
+            String token =
+                    parts.get(i);
 
-                info.redirect = true;
+            if (token.equals(">")
+                    || token.equals("1>")) {
 
-                info.fileName =
+                info.stdoutRedirect =
+                        true;
+
+                info.stdoutFile =
                         parts.get(i + 1);
 
-                parts.subList(
-                        i,
-                        parts.size()
-                ).clear();
+                parts.remove(i + 1);
 
-                break;
+                parts.remove(i);
+
+            } else if (
+                    token.equals("2>")
+            ) {
+
+                info.stderrRedirect =
+                        true;
+
+                info.stderrFile =
+                        parts.get(i + 1);
+
+                parts.remove(i + 1);
+
+                parts.remove(i);
+
+            } else {
+
+                i++;
             }
         }
 
@@ -233,12 +257,12 @@ public class Main {
                 PrintStream output =
                         System.out;
 
-                if (redirectInfo.redirect) {
+                if (redirectInfo.stdoutRedirect) {
 
                     output =
                             new PrintStream(
                                     new FileOutputStream(
-                                            redirectInfo.fileName
+                                            redirectInfo.stdoutFile
                                     )
                             );
                 }
@@ -260,9 +284,18 @@ public class Main {
                     output.println();
                 }
 
-                if (redirectInfo.redirect) {
+                if (redirectInfo.stdoutRedirect) {
 
                     output.close();
+                }
+
+                if (redirectInfo.stderrRedirect) {
+
+                    new PrintStream(
+                            new FileOutputStream(
+                                    redirectInfo.stderrFile
+                            )
+                    ).close();
                 }
 
             } else if (
@@ -318,8 +351,7 @@ public class Main {
                                 .getCanonicalFile();
 
                 if (newDirectory.exists()
-                        && newDirectory
-                        .isDirectory()) {
+                        && newDirectory.isDirectory()) {
 
                     currentDirectory =
                             newDirectory;
@@ -408,23 +440,38 @@ public class Main {
                         )
                 );
 
-                if (redirectInfo.redirect) {
+                if (redirectInfo.stdoutRedirect) {
 
                     pb.redirectOutput(
                             new File(
-                                    redirectInfo.fileName
+                                    redirectInfo.stdoutFile
                             )
                     );
+
+                } else {
+
+                    pb.redirectOutput(
+                            ProcessBuilder
+                                    .Redirect
+                                    .INHERIT
+                    );
+                }
+
+                if (redirectInfo.stderrRedirect) {
+
+                    pb.redirectError(
+                            new File(
+                                    redirectInfo.stderrFile
+                            )
+                    );
+
+                } else {
 
                     pb.redirectError(
                             ProcessBuilder
                                     .Redirect
                                     .INHERIT
                     );
-
-                } else {
-
-                    pb.inheritIO();
                 }
 
                 Process process =
